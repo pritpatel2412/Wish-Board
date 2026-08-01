@@ -1,0 +1,1126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Wish Board — Immutably Share Your Dreams on BOT Chain</title>
+  <meta name="description" content="Wish Board is an immutable, decentralized wall of wishes built on BOT Chain testnet. Connect your wallet and make your wish forever on-chain.">
+  
+  <!-- Google Fonts: Outfit & Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;600;700;800&display=swap" rel="stylesheet">
+  
+  <!-- Ethers.js v6 via CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/ethers/6.13.2/ethers.umd.min.js"></script>
+
+  <style>
+    :root {
+      --bg-dark: #07090e;
+      --bg-surface: #0d111a;
+      --bg-card: rgba(19, 24, 38, 0.75);
+      --bg-card-hover: rgba(26, 33, 51, 0.9);
+      --border-color: rgba(255, 255, 255, 0.08);
+      --border-accent: rgba(99, 102, 241, 0.3);
+      
+      --accent-primary: #6366f1;
+      --accent-secondary: #06b6d4;
+      --accent-glow: rgba(99, 102, 241, 0.4);
+      --accent-cyan-glow: rgba(6, 182, 212, 0.3);
+      
+      --text-main: #f3f4f6;
+      --text-muted: #9ca3af;
+      --text-dim: #6b7280;
+      
+      --status-success: #10b981;
+      --status-warning: #f59e0b;
+      --status-error: #ef4444;
+      
+      --radius-sm: 8px;
+      --radius-md: 14px;
+      --radius-lg: 20px;
+      --radius-full: 9999px;
+      
+      --transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: var(--bg-dark);
+      color: var(--text-main);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      line-height: 1.6;
+      overflow-x: hidden;
+      background-image: 
+        radial-gradient(circle at 15% 15%, rgba(99, 102, 241, 0.12) 0%, transparent 45%),
+        radial-gradient(circle at 85% 85%, rgba(6, 182, 212, 0.1) 0%, transparent 45%);
+      background-attachment: fixed;
+    }
+
+    h1, h2, h3, h4, .font-heading {
+      font-family: 'Outfit', sans-serif;
+    }
+
+    /* Container */
+    .container {
+      width: 100%;
+      max-width: 1000px;
+      margin: 0 auto;
+      padding: 0 1.5rem;
+    }
+
+    /* Header */
+    header {
+      border-bottom: 1px solid var(--border-color);
+      backdrop-filter: blur(16px);
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: rgba(7, 9, 14, 0.85);
+    }
+
+    .header-content {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      height: 80px;
+    }
+
+    .logo-group {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      text-decoration: none;
+    }
+
+    .logo-icon {
+      width: 42px;
+      height: 42px;
+      border-radius: var(--radius-md);
+      background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 0 20px var(--accent-glow);
+      font-size: 20px;
+    }
+
+    .logo-text {
+      font-size: 1.5rem;
+      font-weight: 800;
+      background: linear-gradient(135deg, #ffffff 30%, var(--text-muted));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      letter-spacing: -0.5px;
+    }
+
+    .chain-badge {
+      font-size: 0.75rem;
+      padding: 3px 10px;
+      border-radius: var(--radius-full);
+      background: rgba(99, 102, 241, 0.15);
+      border: 1px solid rgba(99, 102, 241, 0.3);
+      color: #a5b4fc;
+      font-weight: 600;
+      margin-left: 8px;
+    }
+
+    .wallet-btn {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border-color);
+      color: var(--text-main);
+      padding: 10px 20px;
+      border-radius: var(--radius-full);
+      font-weight: 600;
+      font-size: 0.9rem;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      transition: var(--transition);
+    }
+
+    .wallet-btn:hover {
+      background: rgba(255, 255, 255, 0.1);
+      border-color: rgba(255, 255, 255, 0.2);
+      transform: translateY(-1px);
+    }
+
+    .wallet-btn.connected {
+      background: rgba(16, 185, 129, 0.1);
+      border-color: rgba(16, 185, 129, 0.3);
+      color: #6ee7b7;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background-color: var(--status-error);
+    }
+
+    .status-dot.active {
+      background-color: var(--status-success);
+      box-shadow: 0 0 10px var(--status-success);
+    }
+
+    /* Banner / Alerts */
+    .alert-banner {
+      background: rgba(245, 158, 11, 0.15);
+      border-bottom: 1px solid rgba(245, 158, 11, 0.3);
+      color: #fef08a;
+      padding: 12px 0;
+      font-size: 0.9rem;
+      display: none;
+    }
+
+    .alert-banner.active {
+      display: block;
+    }
+
+    .alert-content {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .switch-btn {
+      background: var(--status-warning);
+      color: #000;
+      border: none;
+      padding: 6px 14px;
+      border-radius: var(--radius-sm);
+      font-weight: 700;
+      font-size: 0.8rem;
+      cursor: pointer;
+      transition: var(--transition);
+    }
+
+    .switch-btn:hover {
+      opacity: 0.9;
+    }
+
+    /* Main Content */
+    main {
+      flex: 1;
+      padding: 3rem 0;
+    }
+
+    .hero-section {
+      text-align: center;
+      margin-bottom: 3rem;
+    }
+
+    .hero-title {
+      font-size: 2.75rem;
+      font-weight: 800;
+      line-height: 1.2;
+      margin-bottom: 1rem;
+      letter-spacing: -1px;
+    }
+
+    .hero-title span {
+      background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .hero-subtitle {
+      color: var(--text-muted);
+      font-size: 1.1rem;
+      max-width: 600px;
+      margin: 0 auto;
+    }
+
+    /* Grid Layout */
+    .app-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 2rem;
+    }
+
+    @media (min-width: 850px) {
+      .app-grid {
+        grid-template-columns: 380px 1fr;
+      }
+    }
+
+    /* Glass Cards */
+    .glass-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-lg);
+      padding: 1.75rem;
+      backdrop-filter: blur(16px);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+    }
+
+    /* Post Wish Form */
+    .form-title {
+      font-size: 1.25rem;
+      font-weight: 700;
+      margin-bottom: 1.25rem;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .form-group {
+      margin-bottom: 1.25rem;
+    }
+
+    .form-label {
+      display: block;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-bottom: 8px;
+    }
+
+    .textarea-wrapper {
+      position: relative;
+    }
+
+    textarea.custom-input {
+      width: 100%;
+      height: 130px;
+      background: rgba(7, 9, 14, 0.7);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-md);
+      padding: 12px 14px;
+      color: var(--text-main);
+      font-family: inherit;
+      font-size: 0.95rem;
+      resize: none;
+      transition: var(--transition);
+      outline: none;
+    }
+
+    textarea.custom-input:focus {
+      border-color: var(--accent-primary);
+      box-shadow: 0 0 15px var(--accent-glow);
+    }
+
+    .char-counter {
+      position: absolute;
+      bottom: 10px;
+      right: 12px;
+      font-size: 0.75rem;
+      color: var(--text-dim);
+      font-weight: 500;
+    }
+
+    .char-counter.warning {
+      color: var(--status-warning);
+    }
+
+    .char-counter.danger {
+      color: var(--status-error);
+    }
+
+    .fee-info {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 14px;
+      background: rgba(255, 255, 255, 0.03);
+      border-radius: var(--radius-md);
+      margin-bottom: 1.5rem;
+      border: 1px dashed var(--border-color);
+      font-size: 0.85rem;
+    }
+
+    .fee-amount {
+      font-weight: 700;
+      color: #a5b4fc;
+    }
+
+    .submit-btn {
+      width: 100%;
+      background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
+      color: #ffffff;
+      border: none;
+      padding: 14px;
+      border-radius: var(--radius-md);
+      font-weight: 700;
+      font-size: 1rem;
+      cursor: pointer;
+      transition: var(--transition);
+      box-shadow: 0 4px 20px var(--accent-glow);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+    }
+
+    .submit-btn:hover:not(:disabled) {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 25px var(--accent-glow);
+    }
+
+    .submit-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+      transform: none;
+      box-shadow: none;
+    }
+
+    /* Stats Panel */
+    .stats-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 1rem;
+      margin-bottom: 1.5rem;
+    }
+
+    .stat-card {
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-md);
+      padding: 1rem;
+      text-align: center;
+    }
+
+    .stat-value {
+      font-size: 1.5rem;
+      font-weight: 800;
+      color: #ffffff;
+      font-family: 'Outfit', sans-serif;
+    }
+
+    .stat-label {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-top: 2px;
+    }
+
+    /* Wish Feed */
+    .feed-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 1rem;
+    }
+
+    .feed-title {
+      font-size: 1.25rem;
+      font-weight: 700;
+    }
+
+    .refresh-btn {
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      cursor: pointer;
+      font-size: 0.85rem;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: var(--transition);
+    }
+
+    .refresh-btn:hover {
+      color: var(--text-main);
+    }
+
+    .feed-list {
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+
+    .wish-item {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-md);
+      padding: 1.25rem;
+      transition: var(--transition);
+      position: relative;
+    }
+
+    .wish-item:hover {
+      background: var(--bg-card-hover);
+      border-color: var(--border-accent);
+      transform: translateY(-2px);
+    }
+
+    .wish-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      font-size: 0.85rem;
+    }
+
+    .wish-author {
+      font-family: monospace;
+      color: #a5b4fc;
+      font-weight: 600;
+      text-decoration: none;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .wish-author:hover {
+      text-decoration: underline;
+    }
+
+    .wish-time {
+      color: var(--text-dim);
+      font-size: 0.75rem;
+    }
+
+    .wish-message {
+      font-size: 1rem;
+      color: var(--text-main);
+      word-break: break-word;
+      white-space: pre-wrap;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 3rem 1rem;
+      color: var(--text-muted);
+    }
+
+    .empty-icon {
+      font-size: 2.5rem;
+      margin-bottom: 10px;
+      opacity: 0.5;
+    }
+
+    /* Toast Notification */
+    .toast-container {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      z-index: 100;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .toast {
+      background: rgba(13, 17, 26, 0.95);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-md);
+      padding: 14px 18px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+      backdrop-filter: blur(12px);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 300px;
+      max-width: 450px;
+      animation: slideIn 0.3s ease-out forwards;
+      font-size: 0.9rem;
+    }
+
+    .toast.success { border-left: 4px solid var(--status-success); }
+    .toast.error { border-left: 4px solid var(--status-error); }
+    .toast.info { border-left: 4px solid var(--accent-primary); }
+
+    .toast-link {
+      color: #818cf8;
+      text-decoration: underline;
+      margin-left: 6px;
+      font-weight: 600;
+    }
+
+    @keyframes slideIn {
+      from { transform: translateX(100%); opacity: 0; }
+      to { transform: translateX(0); opacity: 1; }
+    }
+
+    /* Spinner */
+    .spinner {
+      width: 18px;
+      height: 18px;
+      border: 2px solid rgba(255, 255, 255, 0.3);
+      border-top-color: #ffffff;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    /* Footer */
+    footer {
+      border-top: 1px solid var(--border-color);
+      padding: 2rem 0;
+      margin-top: 4rem;
+      text-align: center;
+      font-size: 0.85rem;
+      color: var(--text-dim);
+    }
+
+    footer a {
+      color: var(--text-muted);
+      text-decoration: none;
+    }
+
+    footer a:hover {
+      color: var(--text-main);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Network Alert Banner -->
+  <div id="networkAlert" class="alert-banner">
+    <div class="container alert-content">
+      <div>
+        ⚠️ <strong>Wrong Network Detected!</strong> You are not connected to <strong>BOT Chain Testnet (Chain ID 968)</strong>.
+      </div>
+      <button id="switchNetworkBtn" class="switch-btn">Switch Network</button>
+    </div>
+  </div>
+
+  <!-- Header -->
+  <header>
+    <div class="container header-content">
+      <a href="#" class="logo-group">
+        <div class="logo-icon">✨</div>
+        <div>
+          <span class="logo-text">Wish Board</span>
+          <span class="chain-badge">BOT Chain</span>
+        </div>
+      </a>
+      <button id="connectBtn" class="wallet-btn">
+        <span id="statusDot" class="status-dot"></span>
+        <span id="walletBtnText">Connect Wallet</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Section -->
+  <main>
+    <div class="container">
+      
+      <!-- Hero -->
+      <section class="hero-section">
+        <h1 class="hero-title">Make Your Wish <span>Immutably On-Chain</span></h1>
+        <p class="hero-subtitle">
+          Post your dreams, thoughts, or milestone wishes permanently to the BOT Chain blockchain. Transparent, immutable, forever.
+        </p>
+      </section>
+
+      <!-- App Grid -->
+      <div class="app-grid">
+
+        <!-- Form Sidebar -->
+        <aside>
+          <div class="glass-card">
+            <h2 class="form-title"><span>✍️</span> Post a Wish</h2>
+            
+            <div class="form-group">
+              <label for="wishInput" class="form-label">YOUR WISH MESSAGE</label>
+              <div class="textarea-wrapper">
+                <textarea 
+                  id="wishInput" 
+                  class="custom-input" 
+                  placeholder="What is your wish for the future? (Max 280 chars)..." 
+                  maxlength="280"
+                ></textarea>
+                <div id="charCounter" class="char-counter">0 / 280</div>
+              </div>
+            </div>
+
+            <div class="fee-info">
+              <span>Required Fee</span>
+              <span class="fee-amount">0.001 tBOT</span>
+            </div>
+
+            <button id="submitWishBtn" class="submit-btn" disabled>
+              <span id="submitBtnText">Post Wish</span>
+            </button>
+          </div>
+        </aside>
+
+        <!-- Feed Section -->
+        <section>
+          <!-- Stats Panel -->
+          <div class="stats-row">
+            <div class="stat-card">
+              <div id="statTotalWishes" class="stat-value">0</div>
+              <div class="stat-label">Total Wishes</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-value">0.001 tBOT</div>
+              <div class="stat-label">Min Fee</div>
+            </div>
+            <div class="stat-card">
+              <div id="statNetwork" class="stat-value" style="font-size: 1.1rem; color: #a5b4fc;">BOT Testnet</div>
+              <div class="stat-label">Chain 968</div>
+            </div>
+          </div>
+
+          <!-- Feed Header -->
+          <div class="feed-header">
+            <h2 class="feed-title">Public Wish Board</h2>
+            <button id="refreshBtn" class="refresh-btn">
+              <span>🔄</span> Refresh
+            </button>
+          </div>
+
+          <!-- Wishes List -->
+          <div id="wishFeed" class="feed-list">
+            <div class="empty-state">
+              <div class="empty-icon">🌠</div>
+              <p>Loading wishes from BOT Chain...</p>
+            </div>
+          </div>
+        </section>
+
+      </div>
+
+    </div>
+  </main>
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="toast-container"></div>
+
+  <!-- Footer -->
+  <footer>
+    <div class="container">
+      <p>Built for <strong>BOTChain Build Week</strong> Hackathon • Powered by BOT Chain Testnet (Chain ID 968)</p>
+      <p style="margin-top: 6px;">
+        <a href="https://scan.bohr.life" target="_blank" rel="noopener">Block Explorer</a> • 
+        <a href="https://github.com/pritpatel2412/Wish-Board" target="_blank" rel="noopener">GitHub Repository</a>
+      </p>
+    </div>
+  </footer>
+
+  <!-- Web3 Script Logic -->
+  <script>
+    // ==========================================
+    // 1. CONFIGURATION
+    // ==========================================
+    const BOT_CHAIN_CONFIG = {
+      chainIdHex: '0x3C8', // 968 in Hex
+      chainIdDec: 968,
+      chainName: 'BOT Chain Testnet',
+      rpcUrl: 'https://rpc.bohr.life',
+      nativeCurrency: {
+        name: 'Testnet BOT',
+        symbol: 'tBOT',
+        decimals: 18
+      },
+      blockExplorerUrl: 'https://scan.bohr.life/'
+    };
+
+    // CONTRACT ADDRESS - Updated upon deployment
+    let CONTRACT_ADDRESS = '0x0000000000000000000000000000000000000000'; // Default placeholder, set to deployed address once live
+
+    const CONTRACT_ABI = [
+      "function postWish(string calldata _message) external payable",
+      "function getWishCount() external view returns (uint256)",
+      "function getWishes(uint256 offset, uint256 limit, bool reverse) external view returns (tuple(address author, string message, uint256 timestamp)[])",
+      "function getWish(uint256 index) external view returns (address author, string message, uint256 timestamp)",
+      "event WishPosted(address indexed author, string message, uint256 timestamp, uint256 index)"
+    ];
+
+    // ==========================================
+    // 2. STATE MANAGEMENT
+    // ==========================================
+    const state = {
+      account: null,
+      currentChainId: null,
+      provider: null,
+      readProvider: new ethers.JsonRpcProvider(BOT_CHAIN_CONFIG.rpcUrl),
+      signer: null,
+      contract: null,
+      readContract: null,
+      wishes: [],
+      isConnecting: false,
+      isPosting: false
+    };
+
+    // Initialize read-only contract for immediate public viewing
+    state.readContract = new ethers.Contract(CONTRACT_ADDRESS, CONTRACT_ABI, state.readProvider);
+
+    // ==========================================
+    // 3. DOM ELEMENTS CACHE
+    // ==========================================
+    const elements = {
+      connectBtn: document.getElementById('connectBtn'),
+      walletBtnText: document.getElementById('walletBtnText'),
+      statusDot: document.getElementById('statusDot'),
+      networkAlert: document.getElementById('networkAlert'),
+      switchNetworkBtn: document.getElementById('switchNetworkBtn'),
+      wishInput: document.getElementById('wishInput'),
+      charCounter: document.getElementById('charCounter'),
+      submitWishBtn: document.getElementById('submitWishBtn'),
+      submitBtnText: document.getElementById('submitBtnText'),
+      statTotalWishes: document.getElementById('statTotalWishes'),
+      wishFeed: document.getElementById('wishFeed'),
+      refreshBtn: document.getElementById('refreshBtn'),
+      toastContainer: document.getElementById('toastContainer')
+    };
+
+    // ==========================================
+    // 4. HELPERS & UTILITIES
+    // ==========================================
+    function truncateAddress(addr) {
+      if (!addr) return '';
+      return addr.slice(0, 6) + '...' + addr.slice(-4);
+    }
+
+    function formatTimeAgo(timestampSeconds) {
+      const now = Math.floor(Date.now() / 1000);
+      const diff = now - Number(timestampSeconds);
+
+      if (diff < 60) return 'Just now';
+      if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
+      if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`;
+      return `${Math.floor(diff / 86400)}d ago`;
+    }
+
+    function showToast(message, type = 'info', link = null) {
+      const toast = document.createElement('div');
+      toast.className = `toast ${type}`;
+      
+      let contentHtml = `<span>${message}</span>`;
+      if (link) {
+        contentHtml += `<a href="${link}" target="_blank" rel="noopener" class="toast-link">View Tx ↗</a>`;
+      }
+      
+      toast.innerHTML = contentHtml;
+      elements.toastContainer.appendChild(toast);
+
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateX(100%)';
+        setTimeout(() => toast.remove(), 300);
+      }, 5000);
+    }
+
+    // ==========================================
+    // 5. WEB3 ACTIONS
+    // ==========================================
+    async function initWeb3() {
+      if (typeof window.ethereum === 'undefined') {
+        elements.wishFeed.innerHTML = `
+          <div class="empty-state">
+            <div class="empty-icon">🦊</div>
+            <p><strong>MetaMask Not Detected</strong></p>
+            <p style="font-size:0.85rem; margin-top:6px;">Please install MetaMask extension to connect your wallet and post wishes.</p>
+          </div>
+        `;
+        fetchWishes();
+        return;
+      }
+
+      state.provider = new ethers.BrowserProvider(window.ethereum);
+      
+      try {
+        const network = await state.provider.getNetwork();
+        state.currentChainId = Number(network.chainId);
+        checkNetwork();
+
+        const accounts = await state.provider.listAccounts();
+        if (accounts.length > 0) {
+          state.account = accounts[0].address;
+          state.signer = await state.provider.getSigner();
+          if (CONTRACT_ADDRESS !== '0x0000000000000000000000000000000000000000') {
+            state.contract = new ethers.Contract(CONTRACT_ADDRESS, CONTRACT_ABI, state.signer);
+          }
+          updateWalletUI();
+        }
+      } catch (err) {
+        console.error("Error initializing Web3:", err);
+      }
+
+      fetchWishes();
+    }
+
+    function checkNetwork() {
+      const isCorrectChain = state.currentChainId === BOT_CHAIN_CONFIG.chainIdDec;
+      if (!isCorrectChain && state.account) {
+        elements.networkAlert.classList.add('active');
+      } else {
+        elements.networkAlert.classList.remove('active');
+      }
+      updateFormState();
+    }
+
+    async function switchNetwork() {
+      if (!window.ethereum) return;
+
+      try {
+        await window.ethereum.request({
+          method: 'wallet_switchEthereumChain',
+          params: [{ chainId: BOT_CHAIN_CONFIG.chainIdHex }]
+        });
+      } catch (switchError) {
+        // Unrecognized chain code 4902
+        if (switchError.code === 4902) {
+          try {
+            await window.ethereum.request({
+              method: 'wallet_addEthereumChain',
+              params: [{
+                chainId: BOT_CHAIN_CONFIG.chainIdHex,
+                chainName: BOT_CHAIN_CONFIG.chainName,
+                rpcUrls: [BOT_CHAIN_CONFIG.rpcUrl],
+                nativeCurrency: BOT_CHAIN_CONFIG.nativeCurrency,
+                blockExplorerUrls: [BOT_CHAIN_CONFIG.blockExplorerUrl]
+              }]
+            });
+          } catch (addError) {
+            showToast('Failed to add BOT Chain Testnet to MetaMask', 'error');
+          }
+        } else {
+          showToast('Failed to switch network', 'error');
+        }
+      }
+    }
+
+    async function connectWallet() {
+      if (typeof window.ethereum === 'undefined') {
+        showToast('MetaMask is required to connect your wallet.', 'error');
+        window.open('https://metamask.io/download/', '_blank');
+        return;
+      }
+
+      state.isConnecting = true;
+      elements.walletBtnText.textContent = 'Connecting...';
+
+      try {
+        const accounts = await window.ethereum.request({ method: 'eth_requestAccounts' });
+        state.account = accounts[0];
+        state.signer = await state.provider.getSigner();
+        
+        const network = await state.provider.getNetwork();
+        state.currentChainId = Number(network.chainId);
+
+        if (CONTRACT_ADDRESS !== '0x0000000000000000000000000000000000000000') {
+          state.contract = new ethers.Contract(CONTRACT_ADDRESS, CONTRACT_ABI, state.signer);
+        }
+
+        updateWalletUI();
+        checkNetwork();
+        showToast(`Connected: ${truncateAddress(state.account)}`, 'success');
+      } catch (err) {
+        console.error("User rejected connect:", err);
+        showToast('Wallet connection rejected or failed.', 'error');
+      } finally {
+        state.isConnecting = false;
+      }
+    }
+
+    async function fetchWishes() {
+      elements.refreshBtn.classList.add('spinning');
+      
+      try {
+        if (CONTRACT_ADDRESS === '0x0000000000000000000000000000000000000000') {
+          elements.wishFeed.innerHTML = `
+            <div class="empty-state">
+              <div class="empty-icon">📜</div>
+              <p><strong>Contract Deployment Pending</strong></p>
+              <p style="font-size:0.85rem; margin-top:6px;">Deploy <code>WishBoard.sol</code> to BOT Chain testnet and set the address in <code>index.html</code>.</p>
+            </div>
+          `;
+          elements.statTotalWishes.textContent = '0';
+          return;
+        }
+
+        const count = await state.readContract.getWishCount();
+        const totalWishes = Number(count);
+        elements.statTotalWishes.textContent = totalWishes;
+
+        if (totalWishes === 0) {
+          elements.wishFeed.innerHTML = `
+            <div class="empty-state">
+              <div class="empty-icon">🌌</div>
+              <p>No wishes posted yet. Be the first to leave a wish!</p>
+            </div>
+          `;
+          return;
+        }
+
+        // Fetch up to 50 newest wishes
+        const limit = Math.min(totalWishes, 50);
+        const wishesData = await state.readContract.getWishes(0, limit, true);
+        
+        state.wishes = wishesData;
+        renderWishes();
+      } catch (err) {
+        console.error("Failed to fetch wishes:", err);
+        elements.wishFeed.innerHTML = `
+          <div class="empty-state">
+            <div class="empty-icon">⚠️</div>
+            <p>Failed to connect to BOT Chain RPC node.</p>
+            <p style="font-size:0.85rem; margin-top:4px; color:var(--status-error);">${err.message || 'RPC Error'}</p>
+          </div>
+        `;
+      } finally {
+        elements.refreshBtn.classList.remove('spinning');
+      }
+    }
+
+    async function postWish() {
+      const message = elements.wishInput.value.trim();
+      if (!message || message.length > 280) return;
+
+      if (!state.account) {
+        showToast('Please connect your wallet first.', 'error');
+        return;
+      }
+
+      if (state.currentChainId !== BOT_CHAIN_CONFIG.chainIdDec) {
+        showToast('Please switch to BOT Chain Testnet (968).', 'error');
+        switchNetwork();
+        return;
+      }
+
+      if (CONTRACT_ADDRESS === '0x0000000000000000000000000000000000000000') {
+        showToast('Contract address not set in configuration.', 'error');
+        return;
+      }
+
+      state.isPosting = true;
+      updateFormState();
+
+      try {
+        showToast('Please confirm the transaction in MetaMask...', 'info');
+        
+        // Fee = 0.001 tBOT
+        const feeValue = ethers.parseEther("0.001");
+        
+        const tx = await state.contract.postWish(message, { value: feeValue });
+        
+        showToast('Transaction submitted! Mining block...', 'info', `${BOT_CHAIN_CONFIG.blockExplorerUrl}tx/${tx.hash}`);
+
+        const receipt = await tx.wait();
+
+        showToast('🎉 Your wish has been recorded on-chain forever!', 'success', `${BOT_CHAIN_CONFIG.blockExplorerUrl}tx/${receipt.hash}`);
+        
+        elements.wishInput.value = '';
+        updateCharCounter();
+        fetchWishes();
+      } catch (err) {
+        console.error("Transaction error:", err);
+        if (err.code === 'ACTION_REJECTED' || err.code === 4001) {
+          showToast('Transaction was rejected by user.', 'error');
+        } else {
+          showToast(err.reason || err.message || 'Failed to post wish.', 'error');
+        }
+      } finally {
+        state.isPosting = false;
+        updateFormState();
+      }
+    }
+
+    // ==========================================
+    // 6. UI RENDERERS & EVENT LISTENERS
+    // ==========================================
+    function updateWalletUI() {
+      if (state.account) {
+        elements.walletBtnText.textContent = truncateAddress(state.account);
+        elements.statusDot.classList.add('active');
+        elements.connectBtn.classList.add('connected');
+      } else {
+        elements.walletBtnText.textContent = 'Connect Wallet';
+        elements.statusDot.classList.remove('active');
+        elements.connectBtn.classList.remove('connected');
+      }
+      updateFormState();
+    }
+
+    function updateFormState() {
+      const isCorrectChain = state.currentChainId === BOT_CHAIN_CONFIG.chainIdDec;
+      const canSubmit = state.account && isCorrectChain && !state.isPosting && elements.wishInput.value.trim().length > 0;
+      
+      elements.submitWishBtn.disabled = !canSubmit;
+
+      if (state.isPosting) {
+        elements.submitWishBtn.innerHTML = `<div class="spinner"></div><span>Recording Wish...</span>`;
+      } else {
+        elements.submitWishBtn.innerHTML = `<span>Post Wish</span>`;
+      }
+    }
+
+    function updateCharCounter() {
+      const len = elements.wishInput.value.length;
+      elements.charCounter.textContent = `${len} / 280`;
+
+      elements.charCounter.classList.remove('warning', 'danger');
+      if (len > 240 && len < 280) {
+        elements.charCounter.classList.add('warning');
+      } else if (len >= 280) {
+        elements.charCounter.classList.add('danger');
+      }
+
+      updateFormState();
+    }
+
+    function renderWishes() {
+      if (!state.wishes || state.wishes.length === 0) return;
+
+      elements.wishFeed.innerHTML = state.wishes.map((w, idx) => `
+        <div class="wish-item">
+          <div class="wish-header">
+            <a href="${BOT_CHAIN_CONFIG.blockExplorerUrl}address/${w.author}" target="_blank" rel="noopener" class="wish-author" title="View address on explorer">
+              👤 ${truncateAddress(w.author)} ↗
+            </a>
+            <span class="wish-time">${formatTimeAgo(w.timestamp)}</span>
+          </div>
+          <div class="wish-message">${escapeHtml(w.message)}</div>
+        </div>
+      `).join('');
+    }
+
+    function escapeHtml(text) {
+      const div = document.createElement('div');
+      div.textContent = text;
+      return div.innerHTML;
+    }
+
+    // Event Listeners (No inline handlers per CLAUDE.md)
+    document.addEventListener('DOMContentLoaded', () => {
+      initWeb3();
+
+      elements.connectBtn.addEventListener('click', () => {
+        if (!state.account) connectWallet();
+      });
+
+      elements.switchNetworkBtn.addEventListener('click', switchNetwork);
+      elements.refreshBtn.addEventListener('click', fetchWishes);
+      elements.submitWishBtn.addEventListener('click', postWish);
+
+      elements.wishInput.addEventListener('input', updateCharCounter);
+
+      if (window.ethereum) {
+        window.ethereum.on('accountsChanged', (accs) => {
+          if (accs.length === 0) {
+            state.account = null;
+            state.signer = null;
+          } else {
+            state.account = accs[0];
+          }
+          updateWalletUI();
+        });
+
+        window.ethereum.on('chainChanged', (hexChainId) => {
+          state.currentChainId = parseInt(hexChainId, 16);
+          checkNetwork();
+        });
+      }
+    });
+  </script>
+</body>
+</html>
